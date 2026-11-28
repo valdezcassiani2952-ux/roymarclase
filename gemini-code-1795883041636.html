@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Centro de Comando Operacional &amp; Rentabilidad Retail</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slatebase: '#0f172a',
+            carddark: '#1e293b',
+            carddarker: '#131c31',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+    input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: #334155; }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; margin-top: -5px; background-color: #38bdf8;
+      height: 16px; width: 16px; border-radius: 50%; border: 2px solid #0f172a;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+    }
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+      border: 1px solid rgba(71, 85, 105, 0.45);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+    }
+    .kpi-card { transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+    .kpi-card:hover { transform: translateY(-2px); }
+    .tab-btn.active {
+      background-color: #0284c7; color: #ffffff; border-color: #38bdf8;
+      box-shadow: 0 0 15px rgba(2, 132, 199, 0.4);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0f172a] text-slate-100 antialiased selection:bg-sky-500 selection:text-white">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 border-b border-slate-800 bg-[#0f172a]/95 backdrop-blur-md">
+    <div class="max-w-[1800px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">RETAIL OPS &amp; PROFITABILITY COMMAND CENTER</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              1,446 TRX EMBEDDED
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Analítica Ejecutiva • Rentabilidad, Logística, Estacionalidad, LTV &amp; Control de Tolerancias</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="flex flex-wrap bg-slate-900/90 p-1 rounded-xl border border-slate-800 gap-1" id="viewTabs">
+          <button data-tab="resumen" class="tab-btn active px-3 py-1.5 rounded-lg text-xs font-semibold transition border border-transparent text-slate-300 hover:text-white">
+            1. Rentabilidad &amp; Finanzas
+          </button>
+          <button data-tab="logistica" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition border border-transparent text-slate-300 hover:text-white">
+            2. Logística &amp; Ranking Costos
+          </button>
+          <button data-tab="tiempo" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition border border-transparent text-slate-300 hover:text-white">
+            3. Tiempo &amp; Estacionalidad
+          </button>
+          <button data-tab="clientes" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition border border-transparent text-slate-300 hover:text-white">
+            4. Clientes (LTV), Canales &amp; Ops
+          </button>
+          <button data-tab="datos" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition border border-transparent text-slate-300 hover:text-white">
+            5. Explorador 18 Variables
+          </button>
+        </nav>
+
+        <button id="toggleSlicersBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-400 flex items-center gap-1.5 transition">
+          <span id="slicerToggleLabel">Ocultar Segmentadores (18)</span>
+        </button>
+
+        <button id="resetAllBtn" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-300 transition">
+          Resetear Filtros
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="max-w-[1800px] mx-auto px-4 sm:px-6 py-5 flex flex-col xl:flex-row gap-5">
+
+    <!-- LEFT SIDEBAR: SLIDERS & ALL 18 VARIABLES SLICERS -->
+    <aside id="slicersPanel" class="w-full xl:w-[370px] shrink-0 space-y-4">
+
+      <!-- INTERACTIVE CONTROL SLIDERS (VOLUMEN, TIEMPO & SENSIBILIDAD) -->
+      <div class="glass-panel rounded-2xl p-4 border-sky-500/30">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+            Controles Interactivos (Volumen &amp; Tiempo)
+          </h2>
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer" title="Imputa los 47 valores nulos de Precio_Unitario usando Venta_Total / (Cantidad * (1 - Descuento))">
+            <input type="checkbox" id="imputePriceToggle" checked class="rounded bg-slate-800 border-slate-600 text-sky-500 focus:ring-0">
+            <span>Imputar 47 Precios Nulos</span>
+          </label>
+        </div>
+
+        <div class="space-y-3.5 text-xs">
+          <!-- Slider Tiempo -->
+          <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-semibold text-slate-300">Horizonte Temporal (<code class="text-sky-400">Fecha_Venta</code>)</span>
+              <span id="timeRangeBadge" class="font-mono text-[11px] text-sky-300 bg-sky-950/80 px-2 py-0.5 rounded border border-sky-800/60">2023-01-01 → 2026-07-30</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <div>
+                <label class="text-[10px] text-slate-400 block">Desde Mes #<span id="startMonthIdxLbl">1</span></label>
+                <input type="range" id="sliderTimeStart" min="0" max="42" value="0" class="w-full">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block">Hasta Mes #<span id="endMonthIdxLbl">43</span></label>
+                <input type="range" id="sliderTimeEnd" min="0" max="42" value="42" class="w-full">
+              </div>
+            </div>
+          </div>
+
+          <!-- Slider Volumen -->
+          <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-semibold text-slate-300">Volumen Mínimo (<code class="text-sky-400">Cantidad_Vendida</code>)</span>
+              <span id="volMinBadge" class="font-mono text-[11px] text-emerald-300 bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-800/50">≥ 1 und.</span>
+            </div>
+            <input type="range" id="sliderVolMin" min="1" max="20" value="1" class="w-full">
+            <div class="flex justify-between items-center mt-2 mb-1">
+              <span class="font-semibold text-slate-300">Volumen Máximo (<code class="text-sky-400">Cantidad_Vendida</code>)</span>
+              <span id="volMaxBadge" class="font-mono text-[11px] text-emerald-300 bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-800/50">≤ 20 und.</span>
+            </div>
+            <input type="range" id="sliderVolMax" min="1" max="20" value="20" class="w-full">
+          </div>
+
+          <!-- Simulador Sensibilidad Volumen -->
+          <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-semibold text-slate-300">Simulador Sensibilidad Volumen</span>
+              <span id="simVolBadge" class="font-mono text-[11px] text-amber-300">0% (Base Real)</span>
+            </div>
+            <input type="range" id="sliderSimVol" min="-30" max="50" step="5" value="0" class="w-full">
+            <p class="text-[10px] text-slate-400 mt-1">Proyecta impacto en Venta Bruta, Margen Bruto y Margen Neto tras envío.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEGMENTADORES DE LAS 18 VARIABLES -->
+      <div class="glass-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-400">
+            Segmentadores Completos (18 Variables)
+          </h2>
+          <span id="activeFiltersCount" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            0 activos
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 mb-3">Filtra por cualquiera de las 18 columnas exactas del dataset.</p>
+
+        <div class="space-y-2.5 max-h-[820px] overflow-y-auto pr-1 text-xs" id="all18SlicersContainer">
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">1. ID_Transaccion</label>
+            <input type="text" id="flt_ID_Transaccion" placeholder="Ej: TRX-10004 o TRX-102..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none">
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">2. Fecha_Venta (Rango Exacto)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="date" id="flt_Fecha_Start" value="2023-01-01" min="2023-01-01" max="2026-07-30" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-100">
+              <input type="date" id="flt_Fecha_End" value="2026-07-30" min="2023-01-01" max="2026-07-30" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-100">
+            </div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">3. ID_Cliente (50 clientes)</label>
+            <select id="flt_ID_Cliente" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100"></select>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">4. Nombre_Cliente (20 cuentas)</label>
+            <select id="flt_Nombre_Cliente" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100"></select>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1.5">5. Ciudad</label>
+            <div id="flt_Ciudad_pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1.5">6. Categoria_Producto</label>
+            <div id="flt_Categoria_Producto_pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1.5">7. Segmento_Cliente</label>
+            <div id="flt_Segmento_Cliente_pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1.5">8. Canal_Venta</label>
+            <div id="flt_Canal_Venta_pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <div class="flex justify-between text-[11px] font-mono mb-1">
+              <span class="font-semibold text-sky-300">9. Precio_Unitario ($)</span>
+              <span class="text-slate-400">Rango $</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" id="flt_PU_min" placeholder="Mín $" step="10" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+              <input type="number" id="flt_PU_max" placeholder="Máx $" step="10" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+            </div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <div class="flex justify-between text-[11px] font-mono mb-1">
+              <span class="font-semibold text-sky-300">10. Cantidad_Vendida</span>
+              <span id="lbl_Cantidad_Vendida" class="text-slate-400">1 - 20</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" id="flt_Qty_min" min="1" max="20" value="1" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+              <input type="number" id="flt_Qty_max" min="1" max="20" value="20" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+            </div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <div class="flex justify-between text-[11px] font-mono mb-1">
+              <span class="font-semibold text-sky-300">11. Descuento_Aplicado (%)</span>
+              <span id="lbl_Descuento" class="text-amber-300">0% - 100%</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" id="flt_Desc_min" min="0" max="100" step="5" value="0" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+              <input type="number" id="flt_Desc_max" min="0" max="100" step="5" value="100" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+            </div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">12. Costo_Envio ($)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" id="flt_Envio_min" placeholder="Mín $" step="5" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+              <input type="number" id="flt_Envio_max" placeholder="Máx $" step="5" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+            </div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">13. Costo_Producto (52% PU)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" id="flt_CostoProd_min" placeholder="Mín $" step="10" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+              <input type="number" id="flt_CostoProd_max" placeholder="Máx $" step="10" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+            </div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">14. Venta_Total ($)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" id="flt_Venta_min" placeholder="Mín $" step="100" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+              <input type="number" id="flt_Venta_max" placeholder="Máx $" step="100" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+            </div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">15. Calificacion_Cliente (1.0 - 5.0)</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <input type="number" id="flt_Calif_min" placeholder="Mín" min="1" max="5" step="0.5" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+              <input type="number" id="flt_Calif_max" placeholder="Máx" min="1" max="5" step="0.5" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100">
+              <select id="flt_Calif_null" class="bg-slate-950 border border-slate-700 rounded-lg px-1.5 py-1 text-[11px] text-slate-200">
+                <option value="ALL">Con/Sin</option>
+                <option value="ONLY_VALID">Evaluados</option>
+                <option value="ONLY_NULL">Nulos</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">16. Nombre_Vendedor (8 ejecutivos)</label>
+            <select id="flt_Nombre_Vendedor" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100"></select>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1.5">17. Comentario (YES / NO)</label>
+            <div id="flt_Comentario_pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+            <label class="block text-[11px] font-mono font-semibold text-sky-300 mb-1">18. Detalle_Venta (Motivos Operativos)</label>
+            <select id="flt_Detalle_Venta" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100"></select>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <main class="flex-1 min-w-0 space-y-5">
+
+      <!-- TOLERANCE CONFIG BAR -->
+      <div class="glass-panel rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 border-slate-700/70">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-200 border border-slate-700">
+            🚦 Umbrales de Tolerancia KPI (Verde = Cumple / Rojo = Supera Tolerancia)
+          </span>
+          <span id="filteredRecordsBadge" class="text-xs font-mono text-sky-400 font-semibold">
+            Mostrando 1,446 / 1,446 transacciones
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <label class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
+            <span class="text-slate-400">Margen Neto Mín ($):</span>
+            <input type="number" id="tol_margenNetoMin" value="850" step="25" class="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-right text-sky-300">
+          </label>
+          <label class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
+            <span class="text-slate-400">Peso Envío Máx (%):</span>
+            <input type="number" id="tol_pesoEnvioMax" value="2.5" step="0.2" class="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-right text-sky-300">
+          </label>
+          <label class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
+            <span class="text-slate-400">Desc. Alto ≥30% Máx:</span>
+            <input type="number" id="tol_descAltoMax" value="25" step="1" class="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-right text-sky-300">
+          </label>
+          <label class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
+            <span class="text-slate-400">Comentarios Máx (%):</span>
+            <input type="number" id="tol_comentariosMax" value="48" step="2" class="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-right text-sky-300">
+          </label>
+          <label class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
+            <span class="text-slate-400">Calif. Mínima:</span>
+            <input type="number" id="tol_califMin" value="3.0" step="0.1" min="1" max="5" class="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-right text-sky-300">
+          </label>
+        </div>
+      </div>
+
+      <!-- DYNAMIC KPI CARDS ROW -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5" id="kpiCardsGrid"></section>
+
+      <!-- TAB 1: RENTABILIDAD Y FINANZAS -->
+      <section id="tab-resumen" class="tab-content space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="glass-panel rounded-2xl p-5 lg:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-white">Cascada de Rentabilidad Financiera (P&amp;L Operativo)</h3>
+                <p class="text-xs text-slate-400">Venta Bruta sin descuento, Monto Descontado, Costo Producto (52% PU), Margen Bruto y Margen Neto tras Envío</p>
+              </div>
+              <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700" id="negativeMarginBadge">
+                0 trx con margen negativo
+              </span>
+            </div>
+            <div class="h-[310px]"><canvas id="chartFinancialCascade"></canvas></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-5">
+            <div class="mb-3">
+              <h3 class="text-sm font-bold text-white">Participación Venta Total por Categoría (%)</h3>
+              <p class="text-xs text-slate-400">Distribución porcentual de ingresos netos de descuento</p>
+            </div>
+            <div class="h-[310px]"><canvas id="chartPieCategoria"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="glass-panel rounded-2xl p-5">
+            <div class="mb-3">
+              <h3 class="text-sm font-bold text-white">Mix de Ingresos por Segmento Cliente (%)</h3>
+              <p class="text-xs text-slate-400">Retail Individual vs B2B Corporativo vs VIP</p>
+            </div>
+            <div class="h-[280px]"><canvas id="chartPieSegmento"></canvas></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-5 lg:col-span-2">
+            <div class="mb-3 flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Erosión de Margen por Tramo de Descuento Aplicado</h3>
+                <p class="text-xs text-slate-400">Margen Bruto promedio ($) y Margen % según descuento (alerta en descuentos altos ≥ 30% y 50%)</p>
+              </div>
+              <span class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded font-mono">
+                Costo Prod = 52% PU → Break-even desc = 48%
+              </span>
+            </div>
+            <div class="h-[280px]"><canvas id="chartDiscountImpact"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LOGÍSTICA & RANKING DE COSTOS -->
+      <section id="tab-logistica" class="tab-content hidden space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" id="logisticsMiniCards"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="glass-panel rounded-2xl p-5 lg:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-white">🏆 Ranking de Costos Totales (Producto + Envío)</h3>
+                <p class="text-xs text-slate-400">Ordenado de mayor a menor carga de costo total y peso logístico (%)</p>
+              </div>
+              <select id="costRankingDimension" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-sky-300 font-semibold">
+                <option value="Categoria_Producto">Agrupar por Categoría de Producto</option>
+                <option value="Ciudad">Agrupar por Ciudad</option>
+                <option value="Canal_Venta">Agrupar por Canal de Venta</option>
+                <option value="Nombre_Vendedor">Agrupar por Vendedor</option>
+                <option value="Nombre_Cliente">Agrupar por Cliente (Top 12 Costos)</option>
+              </select>
+            </div>
+            <div class="h-[320px]"><canvas id="chartCostRanking"></canvas></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-5">
+            <div class="mb-3">
+              <h3 class="text-sm font-bold text-white">Composición de Costos Operativos (%)</h3>
+              <p class="text-xs text-slate-400">Costo Producto (52% PU) vs Costo de Envío Logístico</p>
+            </div>
+            <div class="h-[320px]"><canvas id="chartPieCostStructure"></canvas></div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5">
+          <h3 class="text-sm font-bold text-white mb-3">Ranking Detallado de Costos, Peso de Envío (%) y Variación de Precio vs Categoría</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-700 text-slate-400 font-mono text-[11px] uppercase">
+                  <th class="py-2.5 px-3">Rank</th>
+                  <th class="py-2.5 px-3">Dimensión</th>
+                  <th class="py-2.5 px-3 text-right">Trx</th>
+                  <th class="py-2.5 px-3 text-right">Costo Prod. Total</th>
+                  <th class="py-2.5 px-3 text-right">Costo Envío Total</th>
+                  <th class="py-2.5 px-3 text-right font-bold text-amber-300">Costo Total Comb.</th>
+                  <th class="py-2.5 px-3 text-right">Peso Envío / Venta (%)</th>
+                  <th class="py-2.5 px-3 text-right">Envío / Unidad</th>
+                  <th class="py-2.5 px-3 text-right">Ticket / Unidad</th>
+                  <th class="py-2.5 px-3 text-right">Ratio PU vs Cat.</th>
+                </tr>
+              </thead>
+              <tbody id="costRankingTableBody" class="divide-y divide-slate-800/80 font-mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: TIEMPO Y ESTACIONALIDAD -->
+      <section id="tab-tiempo" class="tab-content hidden space-y-5">
+        <div class="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-sm font-bold text-white">Comparativa de Periodos (Antes vs. Después de Fecha de Corte)</h3>
+            <p class="text-xs text-slate-400">Evalúa el cambio estructural en ventas y margen neto antes y después de un hito operativo</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-700">
+              <span class="text-slate-400">Fecha de Corte:</span>
+              <input type="date" id="cutoffDateInput" value="2024-10-01" min="2023-02-01" max="2026-06-30" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sky-300 font-mono">
+            </label>
+            <div id="periodComparisonSummary" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="glass-panel rounded-2xl p-5 lg:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-white">Evolución Temporal: Ventas, Margen Neto y Acumulado YTD</h3>
+                <p class="text-xs text-slate-400">Variación porcentual mes a mes (MoM %) y desempeño anualizado (YoY)</p>
+              </div>
+              <select id="timeGranularitySelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-sky-300 font-semibold">
+                <option value="month">Vista Mensual (Año-Mes + MoM%)</option>
+                <option value="quarter">Vista Trimestral (Q1 - Q4)</option>
+                <option value="year">Vista Anual (2023 - 2026 YoY)</option>
+              </select>
+            </div>
+            <div class="h-[310px]"><canvas id="chartTimeSeries"></canvas></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-5">
+            <div class="mb-3">
+              <h3 class="text-sm font-bold text-white">Estacionalidad por Día de Semana</h3>
+              <p class="text-xs text-slate-400">Identificación de días pico de facturación y margen</p>
+            </div>
+            <div class="h-[310px]"><canvas id="chartDayOfWeek"></canvas></div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5">
+          <h3 class="text-sm font-bold text-white mb-3">Matriz de Crecimiento Temporal (Ventas, Margen, Variación MoM % y Acumulado YTD)</h3>
+          <div class="overflow-x-auto max-h-[290px]">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 bg-slate-900">
+                <tr class="border-b border-slate-700 text-slate-400 font-mono text-[11px] uppercase">
+                  <th class="py-2 px-3">Periodo</th>
+                  <th class="py-2 px-3">Trimestre</th>
+                  <th class="py-2 px-3 text-right">Trx</th>
+                  <th class="py-2 px-3 text-right">Venta Total</th>
+                  <th class="py-2 px-3 text-right">Var. MoM (%)</th>
+                  <th class="py-2 px-3 text-right">Acumulado YTD</th>
+                  <th class="py-2 px-3 text-right">Margen Bruto</th>
+                  <th class="py-2 px-3 text-right">Margen Neto Envío</th>
+                </tr>
+              </thead>
+              <tbody id="timeGrowthTableBody" class="divide-y divide-slate-800/80 font-mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CLIENTES (LTV), CANALES, VENDEDORES & OPS -->
+      <section id="tab-clientes" class="tab-content hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="glass-panel rounded-2xl p-5">
+            <h3 class="text-sm font-bold text-white mb-1">Participación por Canal de Venta (%)</h3>
+            <p class="text-xs text-slate-400 mb-3">Online vs Tienda Física</p>
+            <div class="h-[260px]"><canvas id="chartPieCanal"></canvas></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-5">
+            <h3 class="text-sm font-bold text-white mb-1">Tasa de Transacciones con Comentario (%)</h3>
+            <p class="text-xs text-slate-400 mb-3">Auditoría operativa (Comentario == YES vs NO)</p>
+            <div class="h-[260px]"><canvas id="chartPieComentario"></canvas></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-5">
+            <h3 class="text-sm font-bold text-white mb-1">Motivos en Detalle_Venta (%)</h3>
+            <p class="text-xs text-slate-400 mb-3">Distribución porcentual de observaciones operativas</p>
+            <div class="h-[260px]"><canvas id="chartPieDetalle"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="glass-panel rounded-2xl p-5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-white">Desempeño Segmentado: Venta, Margen y Calificación</h3>
+                <p class="text-xs text-slate-400">Comparativa por Vendedor, Ciudad, Categoría o Canal</p>
+              </div>
+              <select id="segmentCompareDim" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-sky-300 font-semibold">
+                <option value="Nombre_Vendedor">Por Vendedor (8)</option>
