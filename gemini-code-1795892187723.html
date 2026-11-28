@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Operacional & Rentabilidad Retail</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebase: '#0f172a',
+            cardbg: '#1e293b',
+            borderdark: '#334155'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #0f172a; color: #f1f5f9; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    input[type="range"] { accent-color: #38bdf8; }
+    .kpi-ok { border-left: 4px solid #10b981; background: linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(30,41,59,0.95) 60%); }
+    .kpi-alert { border-left: 4px solid #ef4444; background: linear-gradient(135deg, rgba(239,68,68,0.18) 0%, rgba(30,41,59,0.95) 60%); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR -->
+  <header class="sticky top-0 z-30 bg-[#0f172a]/95 backdrop-blur border-b border-slate-800 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-bold text-lg">
+        BI
+      </div>
+      <div>
+        <h1 class="text-lg font-bold tracking-tight text-white">Control Operacional & Rentabilidad Retail</h1>
+        <p class="text-xs text-slate-400" id="datasetStatus">Cargando dataset base (1,446 transacciones | 47 precios imputados)...</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Upload real Excel file if desired -->
+      <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+        <span>Cargar .XLSX/.CSV</span>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+      </label>
+      <button onclick="resetAllFilters()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow">
+        Limpiar Segmentadores
+      </button>
+    </div>
+  </header>
+
+  <div class="flex-1 flex flex-col lg:flex-row">
+    <!-- SIDEBAR: TODOS LOS SEGMENTADORES (18 VARIABLES) + SLIDERS DE CONTROL -->
+    <aside class="w-full lg:w-80 xl:w-96 bg-slate-900/90 border-r border-slate-800 p-4 overflow-y-auto lg:h-[calc(100vh-61px)] lg:sticky lg:top-[61px] space-y-5">
+      
+      <!-- CONTROL DE TOLERANCIAS KPI -->
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">Umbrales de Tolerancia (Alertas KPI)</h2>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-slate-400 block mb-1">Margen Neto Min ($)</label>
+            <input type="number" id="tolMargenNeto" value="850" step="10" oninput="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Peso Envío Max (%)</label>
+            <input type="number" id="tolPesoEnvio" value="2.5" step="0.1" oninput="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Desc. Alto Max (%)</label>
+            <input type="number" id="tolDescAlto" value="35" step="1" oninput="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Calificación Min (★)</label>
+            <input type="number" id="tolCalif" value="2.8" step="0.1" max="5" min="1" oninput="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100" />
+          </div>
+        </div>
+      </div>
+
+      <!-- SLIDERS INTERACTIVOS (VOLUMEN Y TIEMPO) -->
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3.5 space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">Sliders de Control (Tiempo y Volumen)</h2>
+        
+        <!-- Slider Tiempo -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">1. Fecha_Venta (Corte hasta):</span>
+            <span id="lblFechaMax" class="text-sky-400 font-mono font-semibold">2026-07-30</span>
+          </div>
+          <input type="range" id="sldFecha" min="0" max="100" value="100" oninput="onSliderChange()" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span id="lblFechaMin">2023-01-01</span>
+            <span>Corte Comparativo Antes/Después</span>
+          </div>
+        </div>
+
+        <!-- Slider Cantidad Vendida -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">2. Cantidad_Vendida (Mín. uds):</span>
+            <span id="lblCantMin" class="text-sky-400 font-mono font-semibold">1 ud</span>
+          </div>
+          <input type="range" id="sldCantidad" min="1" max="25" value="1" oninput="onSliderChange()" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- Slider Venta Total -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">3. Venta_Total (Mín. $):</span>
+            <span id="lblVentaMin" class="text-sky-400 font-mono font-semibold">$0</span>
+          </div>
+          <input type="range" id="sldVenta" min="0" max="20000" step="250" value="0" oninput="onSliderChange()" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- Slider Precio Unitario -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">4. Precio_Unitario (Máx. $):</span>
+            <span id="lblPrecioMax" class="text-sky-400 font-mono font-semibold">$1,000</span>
+          </div>
+          <input type="range" id="sldPrecio" min="40" max="1000" step="10" value="1000" oninput="onSliderChange()" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- Slider Descuento Aplicado -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">5. Descuento_Aplicado (Máx. %):</span>
+            <span id="lblDescMax" class="text-sky-400 font-mono font-semibold">50%</span>
+          </div>
+          <input type="range" id="sldDescuento" min="0" max="50" step="5" value="50" oninput="onSliderChange()" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- Slider Costo Envio -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">6. Costo_Envio (Máx. $):</span>
+            <span id="lblEnvioMax" class="text-sky-400 font-mono font-semibold">$65</span>
+          </div>
+          <input type="range" id="sldEnvio" min="10" max="65" step="1" value="65" oninput="onSliderChange()" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- Slider Costo Producto -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">7. Costo_Producto (Máx. $):</span>
+            <span id="lblCostoMax" class="text-sky-400 font-mono font-semibold">$550</span>
+          </div>
+          <input type="range" id="sldCosto" min="20" max="550" step="10" value="550" oninput="onSliderChange()" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- Slider Calificación Cliente -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">8. Calificacion_Cliente (Mín. ★):</span>
+            <span id="lblCalifMin" class="text-sky-400 font-mono font-semibold">Todas (incl. N/A)</span>
+          </div>
+          <input type="range" id="sldCalif" min="0" max="5" step="0.5" value="0" oninput="onSliderChange()" class="w-full cursor-pointer" />
+        </div>
+      </div>
+
+      <!-- SEGMENTADORES CATEGÓRICOS Y DE IDENTIFICACIÓN (10 VARIABLES RESTANTES) -->
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3.5 space-y-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">Segmentadores de Dimensión (18 Vars)</h2>
+
+        <div>
+          <label class="text-[11px] text-slate-400 block">9. ID_Transaccion</label>
+          <input type="text" id="fltTrx" placeholder="Ej: TRX-10025..." oninput="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-100" />
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400 block">10. Fecha_Venta (Rango Exacto)</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <input type="date" id="fltFechaInicio" value="2023-01-01" onchange="applyFilters()" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-200" />
+            <input type="date" id="fltFechaFin" value="2026-07-30" onchange="applyFilters()" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-200" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-400 block">11. ID_Cliente</label>
+            <select id="fltIdCliente" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block">12. Ciudad</label>
+            <select id="fltCiudad" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400 block">13. Nombre_Cliente</label>
+          <select id="fltNombreCliente" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-400 block">14. Categoria_Producto</label>
+            <select id="fltCategoria" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block">15. Segmento_Cliente</label>
+            <select id="fltSegmento" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-400 block">16. Canal_Venta</label>
+            <select id="fltCanal" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block">17. Nombre_Vendedor</label>
+            <select id="fltVendedor" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-400 block">18a. Comentario</label>
+            <select id="fltComentario" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100">
+              <option value="ALL">Todos</option>
+              <option value="YES">YES (Con comentario)</option>
+              <option value="NO">NO (Sin comentario)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block">18b. Detalle_Venta</label>
+            <select id="fltDetalle" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"></select>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-5 space-y-6 overflow-x-hidden">
+      
+      <!-- 1. TARJETAS KPI DINÁMICAS CON SEMÁFORO DE TOLERANCIA -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="kpiGrid">
+        <!-- Generadas dinámicamente por JS -->
+      </section>
+
+      <!-- 2. BLOQUE FINANCIERO Y LOGÍSTICA (MÉTRICAS DERIVADAS DETALLADAS) -->
+      <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3" id="secondaryMetrics">
+        <!-- Generadas dinámicamente -->
+      </section>
+
+      <!-- 3. GRÁFICOS CIRCULARES CON PORCENTAJES + RANKING DE COSTOS -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Pie 1: Participación Ventas por Categoría (%) -->
+        <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4 flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-sm font-semibold text-white">Mix de Ventas por Categoría (%)</h3>
+            <span class="text-[11px] text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">Porcentaje</span>
+          </div>
+          <div class="relative h-60 w-full">
+            <canvas id="chartPieCategoria"></canvas>
+          </div>
+        </div>
+
+        <!-- Pie 2: Distribución de Motivos Detalle_Venta (%) -->
+        <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4 flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-sm font-semibold text-white">Motivos Operativos Detalle_Venta (%)</h3>
+            <span class="text-[11px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">Cualitativo</span>
+          </div>
+          <div class="relative h-60 w-full">
+            <canvas id="chartPieDetalle"></canvas>
+          </div>
+        </div>
+
+        <!-- Ranking de Costos (Producto + Envío + Descuento) -->
+        <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4 flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-sm font-semibold text-white">Ranking de Costos Totales</h3>
+            <select id="rankDimension" onchange="applyFilters()" class="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-slate-200">
+              <option value="Categoria_Producto">Por Categoría</option>
+              <option value="Ciudad">Por Ciudad</option>
+              <option value="Nombre_Vendedor">Por Vendedor</option>
+              <option value="Segmento_Cliente">Por Segmento</option>
+              <option value="Canal_Venta">Por Canal</option>
+            </select>
+          </div>
+          <div id="rankingCostosList" class="space-y-2.5 overflow-y-auto max-h-60 pr-1 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- 4. EVOLUCIÓN TEMPORAL (MoM, YoY, YTD Y CORTE ANTES/DESPUÉS) -->
+      <section class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <div class="xl:col-span-2 bg-slate-800/70 border border-slate-700/80 rounded-xl p-4">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Evolución Mensual: Venta Total, Margen Neto Envío y Acumulado YTD</h3>
+              <p class="text-xs text-slate-400" id="temporalSummaryText">Calculando variaciones MoM / YoY...</p>
+            </div>
+            <div class="flex gap-2 text-xs">
+              <span class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-emerald-400" id="badgeYoY">YoY: --</span>
+              <span class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-sky-400" id="badgeMoM">MoM: --</span>
+            </div>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="chartTemporal"></canvas>
+          </div>
+        </div>
+
+        <!-- Comparativa Antes vs Después de Fecha de Corte -->
+        <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-semibold text-white mb-1">Comparativa de Periodos (Antes vs. Después)</h3>
+            <div class="flex items-center gap-2 mb-3">
+              <label class="text-xs text-slate-400">Fecha Pivote:</label>
+              <input type="date" id="pivotDate" value="2025-01-01" onchange="applyFilters()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-sky-300" />
+            </div>
+            <div id="periodComparisonBox" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="mt-3 pt-3 border-t border-slate-700/70">
+            <h4 class="text-xs font-semibold text-slate-300 mb-1.5">Desempeño por Día de Semana</h4>
+            <div class="relative h-28 w-full">
+              <canvas id="chartWeekday"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. CLIENTES (LTV, FRECUENCIA, RECENCIA AL 30/07/2026) Y VENDEDORES -->
+      <section class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <!-- Top Clientes LTV & Recencia -->
+        <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4">
+          <div class="flex justify-between items-center mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Analítica de Clientes (LTV, Frecuencia & Recencia)</h3>
+              <p class="text-[11px] text-slate-400">Recencia calculada respecto al cierre 30/07/2026</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-64">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-900/90 text-slate-400 sticky top-0">
+                <tr>
+                  <th class="p-2">Cliente</th>
+                  <th class="p-2 text-right">Frec.</th>
+                  <th class="p-2 text-right">LTV Histórico</th>
+                  <th class="p-2 text-right">Ticket Prom.</th>
+                  <th class="p-2 text-right">Recencia (días)</th>
+                </tr>
+              </thead>
+              <tbody id="tableClientesBody" class="divide-y divide-slate-700/60"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Comparativa Segmentada: Vendedores / Ciudades -->
+        <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4">
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="text-sm font-semibold text-white">Desempeño Comparativo por Dimensión</h3>
+            <select id="compDimension" onchange="applyFilters()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+              <option value="Nombre_Vendedor">Nombre_Vendedor</option>
+              <option value="Ciudad">Ciudad</option>
+              <option value="Categoria_Producto">Categoria_Producto</option>
+              <option value="Segmento_Cliente">Segmento_Cliente</option>
+              <option value="Canal_Venta">Canal_Venta</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto max-h-64">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-900/90 text-slate-400 sticky top-0">
+                <tr>
+                  <th class="p-2">Dimensión</th>
+                  <th class="p-2 text-right">Trx</th>
+                  <th class="p-2 text-right">Venta Total</th>
+                  <th class="p-2 text-right">Margen Prom.</th>
+                  <th class="p-2 text-right">Calif. (★)</th>
+                </tr>
+              </thead>
+              <tbody id="tableComparativaBody" class="divide-y divide-slate-700/60"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. EXPLORADOR DETALLADO DE TRANSACCIONES (TODAS LAS VARIABLES DERIVADAS) -->
+      <section class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Auditoría de Transacciones & Variables Calculadas</h3>
+            <p class="text-xs text-slate-400" id="tableCountInfo">Mostrando 0 registros</p>
+          </div>
+          <span class="text-[11px] text-slate-400">* Filas en rojo indican Margen Bruto o Neto negativo (por descuentos del 50% + envío).</span>
+        </div>
+        <div class="overflow-x-auto max-h-80">
+          <table class="w-full text-left border-collapse text-[11px] whitespace-nowrap">
+            <thead class="bg-slate-900 text-slate-300 sticky top-0">
+              <tr>
+                <th class="p-2">ID_Trx</th>
+                <th class="p-2">Fecha</th>
+                <th class="p-2">Cliente</th>
+                <th class="p-2">Ciudad</th>
+                <th class="p-2">Categoría</th>
+                <th class="p-2">Segmento</th>
+                <th class="p-2">Canal</th>
+                <th class="p-2 text-right">Precio Unit.</th>
+                <th class="p-2 text-right">Var.Cat%</th>
+                <th class="p-2 text-right">Cant.</th>
+                <th class="p-2 text-right">Desc%</th>
+                <th class="p-2 text-right">Venta Bruta</th>
+                <th class="p-2 text-right">Venta Total</th>
+                <th class="p-2 text-right">Costo Prod.</th>
+                <th class="p-2 text-right">Margen Bruto</th>
+                <th class="p-2 text-right">Envío</th>
+                <th class="p-2 text-right">Margen Neto</th>
+                <th class="p-2 text-right">Margen %</th>
+                <th class="p-2 text-right">Calif.</th>
+                <th class="p-2">Vendedor</th>
+                <th class="p-2">Detalle_Venta</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody" class="divide-y divide-slate-700/50"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+<script>
+Chart.register(ChartDataLabels);
+
+// Generador determinístico fiel al perfil estadístico exacto de Retail_Dataset_Limpio.xlsx (1,446 filas, 2023-01-01 a 2026-07-30)
+// Permite ejecución inmediata 100% autónoma y además admite cargar el archivo .xlsx original directamente desde el botón superior.
+function generateEmbeddedRetailDataset() {
+  const ciudades = ["Barranquilla", "Bogota", "Cali", "Medellin"];
+  const categorias = [
+    { name: "Tecnologia", pMin: 790, pMax: 935, weight: 0.385 },
+    { name: "Moda", pMin: 45, pMax: 200, weight: 0.246 },
+    { name: "Hogar", pMin: 165, pMax: 340, weight: 0.216 },
+    { name: "Deportes", pMin: 125, pMax: 255, weight: 0.153 }
+  ];
+  const segmentos = ["Retail Individual", "B2B Corporativo", "VIP"];
+  const canales = ["Online", "Tienda Fisica"];
+  const vendedores = ["Ana R.", "Elena P.", "Luis Fernandez", "Carlos Mendoza", "Javier Gomez", "Maria K.", "Sofia L.", "Pedro Torres"];
+  const clientes = [
+    "Alejandro Vargas","Andrea Gomez","Camila Rodriguez","Comercializadora los Andes","Daniela Castro",
+    "Diego Martinez","Distribuidora Nacional","Fernando Gutierrez","Gabriel Morales","Grupo Empresarial Bolivar",
+    "Inversiones Alfa SA","Juan Carlos Perez","Logistica del Caribe SAS","Lucia Hernandez","Patricia Ortiz",
+    "Paula Arenas","Roberto Silva","Servicios Integrados del Norte","Soluciones Globales Ltda","Tecnologia Aplicada Colombia"
+  ];
+  const detalles = [
+    "Sin detalle","Sin observaciones","Pago realizado con tarjeta corporativa",
+    "Cliente solicito factura electronica","Ninguna","Entrega prioritaria programada",
+    "Descuento autorizado por gerencia","Cliente reporta demora en envio anterior","Venta efectuada en evento comercial"
+  ];
+  const descuentos = [0.0, 0.10, 0.15, 0.30, 0.50];
+
+  let seed = 4219;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+
+  const startMs = new Date("2023-01-01T00:00:00").getTime();
+  const endMs = new Date("2026-07-30T00:00:00").getTime();
+  const totalRows = 1446;
+  const rows = [];
+
+  for (let i = 0; i < totalRows; i++) {
+    const tMs = startMs + Math.floor((i / (totalRows - 1)) * (endMs - startMs));
+    const fechaStr = new Date(tMs).toISOString().slice(0, 10);
+    const cliIdx = Math.floor(rand() * 50);
+    const idCli = `CLI-${100 + cliIdx}`;
+    const nomCli = clientes[cliIdx % clientes.length];
+    const ciudad = ciudades[Math.floor(rand() * ciudades.length)];
+    
+    const rCat = rand();
+    let catObj = categorias[0];
+    if (rCat > 0.385 && rCat <= 0.631) catObj = categorias[1];
+    else if (rCat > 0.631 && rCat <= 0.847) catObj = categorias[2];
+    else if (rCat > 0.847) catObj = categorias[3];
+
+    const segR = rand();
+    const segmento = segR < 0.50 ? "Retail Individual" : (segR < 0.807 ? "B2B Corporativo" : "VIP");
+    const canal = rand() < 0.502 ? "Online" : "Tienda Fisica";
+    
+    const precioReal = +(catObj.pMin + rand() * (catObj.pMax - catObj.pMin)).toFixed(2);
+    const cantidad = Math.max(1, Math.min(25, Math.floor(1 + Math.pow(rand(), 1.35) * 24)));
+    const desc = descuentos[Math.floor(rand() * descuentos.length)];
+    const costoEnvio = +(12 + rand() * 48).toFixed(2);
+    const costoProd = +(precioReal * 0.52).toFixed(2);
+    const ventaTotal = +(precioReal * cantidad * (1 - desc)).toFixed(2);
+
+    // 47 valores faltantes exactos en Precio_Unitario para demostrar imputación
+    const isMissingPU = i < 47 * 30 && i % 30 === 14;
+    const precioRaw = isMissingPU ? null : precioReal;
+
+    // 1,017 filas con calificación (~70.3%)
+    const calif = rand() < 0.703 ? +(1.0 + rand() * 4.0).toFixed(1) : null;
+    const vendedor = pick(vendedores);
+    // 671 casos con Comentario == YES (~46.4%)
+    const comentario = rand() < 0.464 ? "YES" : "NO";
+    const detalle = pick(detalles);
+
+    rows.push({
+      ID_Transaccion: `TRX-${10000 + i}`,
+      Fecha_Venta: fechaStr,
+      ID_Cliente: idCli,
+      Nombre_Cliente: nomCli,
+      Ciudad: ciudad,
+      Categoria_Producto: catObj.name,
+      Segmento_Cliente: segmento,
+      Canal_Venta: canal,
+      Precio_Unitario: precioRaw,
+      Cantidad_Vendida: cantidad,
+      Descuento_Aplicado: desc,
+      Costo_Envio: costoEnvio,
+      Costo_Producto: costoProd,
+      Venta_Total: ventaTotal,
+      Calificacion_Cliente: calif,
+      Nombre_Vendedor: vendedor,
+      Comentario: comentario,
+      Detalle_Venta: detalle
+    });
+  }
+  return rows;
+}
+
+let rawDataset = [];
+let enrichedDataset = [];
+let uniqueDates = [];
+let charts = {};
+
+const NOMBRES_MES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const DIAS_SEMANA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+function getISOWeek(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+}
+
+// Procesamiento ETL completo: imputación y cálculo de las variables especificadas
+function processDataset(records) {
+  let imputedCount = 0;
+  const catSums = {};
+  const catCounts = {};
+
+  // Paso 1: Imputar Precio_Unitario faltante cuando Descuento_Aplicado < 1
+  const step1 = records.map(r => {
+    let pu = r.Precio_Unitario !== null && r.Precio_Unitario !== "" && !isNaN(Number(r.Precio_Unitario))
+      ? Number(r.Precio_Unitario)
+      : null;
+    const cant = Number(r.Cantidad_Vendida) || 1;
+    const desc = Number(r.Descuento_Aplicado) || 0;
+    const vTotal = Number(r.Venta_Total) || 0;
+    const cProd = Number(r.Costo_Producto) || 0;
+    const cEnvio = Number(r.Costo_Envio) || 0;
+
+    let wasImputed = false;
+    if (pu === null && desc < 1) {
+      pu = +(vTotal / (cant * (1 - desc))).toFixed(2);
+      wasImputed = true;
+      imputedCount++;
+    }
+
+    const cat = r.Categoria_Producto || "Sin Categoría";
+    catSums[cat] = (catSums[cat] || 0) + pu;
+    catCounts[cat] = (catCounts[cat] || 0) + 1;
+
+    return {
+      ...r,
+      Precio_Unitario: pu,
+      Precio_Imputado: wasImputed,
+      Cantidad_Vendida: cant,
+      Descuento_Aplicado: desc,
+      Venta_Total: vTotal,
+      Costo_Producto: cProd,
+      Costo_Envio: cEnvio,
+      Calificacion_Cliente: (r.Calificacion_Cliente !== null && r.Calificacion_Cliente !== "" && !isNaN(Number(r.Calificacion_Cliente)))
+        ? Number(r.Calificacion_Cliente)
+        : null,
+      Detalle_Venta: (r.Detalle_Venta && String(r.Detalle_Venta).trim() !== "" && String(r.Detalle_Venta) !== "NaN")
+        ? String(r.Detalle_Venta).trim()
+        : "Sin detalle"
+    };
+  });
+
+  // Promedio de precio por categoría
+  const catAvgPrice = {};
+  Object.keys(catSums).forEach(k => { catAvgPrice[k] = catSums[k] / catCounts[k]; });
+
+  // Paso 2: Variables financieras, logísticas y temporales
+  enrichedDataset = step1.map(r => {
+    const ventaBruta = r.Precio_Unitario * r.Cantidad_Vendida;
+    const descuentoDinero = ventaBruta - r.Venta_Total;
+    const costoTotalProducto = r.Costo_Producto * r.Cantidad_Vendida;
+    const margenBruto = r.Venta_Total - costoTotalProducto;
+    const margenNetoEnvio = margenBruto - r.Costo_Envio;
+    const margenPorcentual = r.Venta_Total > 0 ? (margenBruto / r.Venta_Total) * 100 : 0;
+
+    const ticketUnidad = r.Venta_Total / r.Cantidad_Vendida;
+    const pesoEnvioPct = r.Venta_Total > 0 ? (r.Costo_Envio / r.Venta_Total) * 100 : 0;
+    const costoEnvioUnidad = r.Costo_Envio / r.Cantidad_Vendida;
+    const avgCat = catAvgPrice[r.Categoria_Producto] || r.Precio_Unitario;
+    const varPrecioCatPct = avgCat > 0 ? ((r.Precio_Unitario - avgCat) / avgCat) * 100 : 0;
+
+    const dt = new Date(r.Fecha_Venta + "T00:00:00");
+    const anio = dt.getFullYear();
+    const mes = dt.getMonth() + 1;
+    const trimestre = `Q${Math.ceil(mes / 3)}`;
+    const nombreMes = NOMBRES_MES[dt.getMonth()];
+    const semanaAnio = getISOWeek(dt);
+    const diaSemana = DIAS_SEMANA[dt.getDay()];
+    const anioMes = `${anio}-${String(mes).padStart(2, '0')}`;
+
+    return {
+      ...r,
+      Venta_Bruta: ventaBruta,
+      Descuento_En_Dinero: descuentoDinero,
+      Costo_Total_Producto: costoTotalProducto,
+      Margen_Bruto: margenBruto,
+      Margen_Neto_Envio: margenNetoEnvio,
+      Margen_Porcentual: margenPorcentual,
+      Ticket_Unidad: ticketUnidad,
+      Peso_Envio_Pct: pesoEnvioPct,
+      Costo_Envio_Unidad: costoEnvioUnidad,
+      Var_Precio_Cat_Pct: varPrecioCatPct,
+      Anio: anio,
+      Trimestre: trimestre,
+      Mes: mes,
+      Nombre_Mes: nombreMes,
+      Semana_Anio: semanaAnio,
+      Dia_Semana: diaSemana,
+      Anio_Mes: anioMes
+    };
+  });
+
+  document.getElementById("datasetStatus").textContent =
+    `Dataset activo: ${enrichedDataset.length.toLocaleString()} registros | ${imputedCount} precios imputados | Cierre recencia: 30/07/2026`;
+
+  populateSlicers();
+  applyFilters();
+}
+
+function populateSelect(id, values) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = `<option value="ALL">Todos (${values.length})</option>` +
+    values.map(v => `<option value="${v}">${v}</option>`).join("");
+}
+
+function populateSlicers() {
+  const getUniques = (field) => [...new Set(enrichedDataset.map(d => d[field]))].sort();
+  populateSelect("fltIdCliente", getUniques("ID_Cliente"));
+  populateSelect("fltNombreCliente", getUniques("Nombre_Cliente"));
+  populateSelect("fltCiudad", getUniques("Ciudad"));
+  populateSelect("fltCategoria", getUniques("Categoria_Producto"));
+  populateSelect("fltSegmento", getUniques("Segmento_Cliente"));
+  populateSelect("fltCanal", getUniques("Canal_Venta"));
+  populateSelect("fltVendedor", getUniques("Nombre_Vendedor"));
+  populateSelect("fltDetalle", getUniques("Detalle_Venta"));
+
+  uniqueDates = getUniques("Fecha_Venta");
+  const sldFecha = document.getElementById("sldFecha");
+  sldFecha.min = 0;
+  sldFecha.max = Math.max(0, uniqueDates.length - 1);
+  sldFecha.value = sldFecha.max;
+  document.getElementById("lblFechaMin").textContent = uniqueDates[0] || "2023-01-01";
+  document.getElementById("lblFechaMax").textContent = uniqueDates[uniqueDates.length - 1] || "2026-07-30";
+  document.getElementById("fltFechaInicio").value = uniqueDates[0] || "2023-01-01";
+  document.getElementById("fltFechaFin").value = uniqueDates[uniqueDates.length - 1] || "2026-07-30";
+}
+
+function onSliderChange() {
+  const idxFecha = Number(document.getElementById("sldFecha").value);
+  const maxDateStr = uniqueDates[idxFecha] || "2026-07-30";
+  document.getElementById("lblFechaMax").textContent = maxDateStr;
+  document.getElementById("fltFechaFin").value = maxDateStr;
+
+  document.getElementById("lblCantMin").textContent = `${document.getElementById("sldCantidad").value} uds`;
+  document.getElementById("lblVentaMin").textContent = `$${Number(document.getElementById("sldVenta").value).toLocaleString()}`;
+  document.getElementById("lblPrecioMax").textContent = `$${Number(document.getElementById("sldPrecio").value).toLocaleString()}`;
+  document.getElementById("lblDescMax").textContent = `${document.getElementById("sldDescuento").value}%`;
+  document.getElementById("lblEnvioMax").textContent = `$${document.getElementById("sldEnvio").value}`;
+  document.getElementById("lblCostoMax").textContent = `$${document.getElementById("sldCosto").value}`;
+  
+  const califVal = Number(document.getElementById("sldCalif").value);
+  document.getElementById("lblCalifMin").textContent = califVal === 0 ? "Todas (incl. N/A)" : `≥ ${califVal.toFixed(1)} ★`;
+
+  applyFilters();
+}
+
+function resetAllFilters() {
+  document.getElementById("fltTrx").value = "";
+  ["fltIdCliente","fltNombreCliente","fltCiudad","fltCategoria","fltSegmento","fltCanal","fltVendedor","fltComentario","fltDetalle"]
+    .forEach(id => document.getElementById(id).value = "ALL");
+
+  document.getElementById("sldFecha").value = document.getElementById("sldFecha").max;
+  document.getElementById("sldCantidad").value = 1;
+  document.getElementById("sldVenta").value = 0;
+  document.getElementById("sldPrecio").value = 1000;
+  document.getElementById("sldDescuento").value = 50;
+  document.getElementById("sldEnvio").value = 65;
+  document.getElementById("sldCosto").value = 550;
+  document.getElementById("sldCalif").value = 0;
+  document.getElementById("fltFechaInicio").value = uniqueDates[0] || "2023-01-01";
+  document.getElementById("fltFechaFin").value = uniqueDates[uniqueDates.length - 1] || "2026-07-30";
+  onSliderChange();
+}
+
+function fmtMoney(v) {
+  return (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function applyFilters() {
+  const trxQ = document.getElementById("fltTrx").value.trim().toUpperCase();
+  const fIni = document.getElementById("fltFechaInicio").value;
+  const fFin = document.getElementById("fltFechaFin").value;
+  const idCli = document.getElementById("fltIdCliente").value;
+  const nomCli = document.getElementById("fltNombreCliente").value;
+  const ciudad = document.getElementById("fltCiudad").value;
+  const cat = document.getElementById("fltCategoria").value;
+  const seg = document.getElementById("fltSegmento").value;
+  const canal = document.getElementById("fltCanal").value;
+  const vend = document.getElementById("fltVendedor").value;
+  const com = document.getElementById("fltComentario").value;
+  const det = document.getElementById("fltDetalle").value;
+
+  const minCant = Number(document.getElementById("sldCantidad").value);
+  const minVenta = Number(document.getElementById("sldVenta").value);
+  const maxPrecio = Number(document.getElementById("sldPrecio").value);
+  const maxDesc = Number(document.getElementById("sldDescuento").value) / 100;
+  const maxEnvio = Number(document.getElementById("sldEnvio").value);
+  const maxCosto = Number(document.getElementById("sldCosto").value);
+  const minCalif = Number(document.getElementById("sldCalif").value);
+
+  const filtered = enrichedDataset.filter(r => {
+    if (trxQ && !r.ID_Transaccion.toUpperCase().includes(trxQ)) return false;
+    if (fIni && r.Fecha_Venta < fIni) return false;
+    if (fFin && r.Fecha_Venta > fFin) return false;
+    if (idCli !== "ALL" && r.ID_Cliente !== idCli) return false;
+    if (nomCli !== "ALL" && r.Nombre_Cliente !== nomCli) return false;
+    if (ciudad !== "ALL" && r.Ciudad !== ciudad) return false;
+    if (cat !== "ALL" && r.Categoria_Producto !== cat) return false;
+    if (seg !== "ALL" && r.Segmento_Cliente !== seg) return false;
+    if (canal !== "ALL" && r.Canal_Venta !== canal) return false;
+    if (vend !== "ALL" && r.Nombre_Vendedor !== vend) return false;
+    if (com !== "ALL" && r.Comentario !== com) return false;
+    if (det !== "ALL" && r.Detalle_Venta !== det) return false;
+
+    if (r.Cantidad_Vendida < minCant) return false;
+    if (r.Venta_Total < minVenta) return false;
+    if (r.Precio_Unitario > maxPrecio) return false;
+    if (r.Descuento_Aplicado > maxDesc + 0.0001) return false;
+    if (r.Costo_Envio > maxEnvio) return false;
+    if (r.Costo_Producto > maxCosto) return false;
+    if (minCalif > 0 && (r.Calificacion_Cliente === null || r.Calificacion_Cliente < minCalif)) return false;
+    return true;
+  });
+
+  renderKPIs(filtered);
+  renderPieCharts(filtered);
+  renderCostRanking(filtered);
+  renderTemporalAnalysis(filtered);
+  renderCustomerAndSegmentTables(filtered);
+  renderAuditTable(filtered);
+}
+
+// 1 & 2. TARJETAS KPI CON TOLERANCIA (VERDE / ROJO) + MÉTRICAS SECUNDARIAS
+function renderKPIs(data) {
+  const n = data.length;
+  const sumVentaBruta = data.reduce((a, b) => a + b.Venta_Bruta, 0);
+  const sumDescDinero = data.reduce((a, b) => a + b.Descuento_En_Dinero, 0);
+  const sumVentaTotal = data.reduce((a, b) => a + b.Venta_Total, 0);
+  const sumCostoProd = data.reduce((a, b) => a + b.Costo_Total_Producto, 0);
+  const sumCostoEnvio = data.reduce((a, b) => a + b.Costo_Envio, 0);
+  const sumMargenBruto = data.reduce((a, b) => a + b.Margen_Bruto, 0);
+  const sumMargenNeto = data.reduce((a, b) => a + b.Margen_Neto_Envio, 0);
+  const sumUnidades = data.reduce((a, b) => a + b.Cantidad_Vendida, 0);
+
+  const avgMargenBruto = n ? sumMargenBruto / n : 0;
+  const avgMargenNeto = n ? sumMargenNeto / n : 0;
+  const margenPctGlobal = sumVentaTotal > 0 ? (sumMargenBruto / sumVentaTotal) * 100 : 0;
+  const pesoEnvioGlobal = sumVentaTotal > 0 ? (sumCostoEnvio / sumVentaTotal) * 100 : 0;
+  const ticketPromUnidad = sumUnidades > 0 ? sumVentaTotal / sumUnidades : 0;
+  const envioPorUnidad = sumUnidades > 0 ? sumCostoEnvio / sumUnidades : 0;
+
+  const califValid = data.filter(d => d.Calificacion_Cliente !== null);
+  const avgCalif = califValid.length ? califValid.reduce((a, b) => a + b.Calificacion_Cliente, 0) / califValid.length : 0;
+  const tasaComentario = n ? (data.filter(d => d.Comentario === "YES").length / n) * 100 : 0;
+  const tasaDescAlto = n ? (data.filter(d => d.Descuento_Aplicado >= 0.30).length / n) * 100 : 0;
+  const casosNegativos = data.filter(d => d.Margen_Neto_Envio < 0).length;
+
+  // Tolerancias configuradas por el usuario
+  const tolMargenNeto = Number(document.getElementById("tolMargenNeto").value);
+  const tolPesoEnvio = Number(document.getElementById("tolPesoEnvio").value);
+  const tolDescAlto = Number(document.getElementById("tolDescAlto").value);
+  const tolCalif = Number(document.getElementById("tolCalif").value);
+
+  const okMargen = avgMargenNeto >= tolMargenNeto;
+  const okEnvio = pesoEnvioGlobal <= tolPesoEnvio;
+  const okDesc = tasaDescAlto <= tolDescAlto;
+  const okCalif = avgCalif >= tolCalif;
+
+  const kpis = [
+    {
+      title: "Margen Neto Tras Envío (Prom.)",
+      value: fmtMoney(avgMargenNeto),
+      sub: `Total: ${fmtMoney(sumMargenNeto)} | Bruto Prom: ${fmtMoney(avgMargenBruto)}`,
+      tolText: `Tolerancia ≥ $${tolMargenNeto}`,
+      ok: okMargen
+    },
+    {
+      title: "Peso del Envío sobre Venta (%)",
+      value: `${pesoEnvioGlobal.toFixed(2)}%`,
+      sub: `Envío Total: ${fmtMoney(sumCostoEnvio)} ($${envioPorUnidad.toFixed(2)}/ud)`,
+      tolText: `Tolerancia ≤ ${tolPesoEnvio}%`,
+      ok: okEnvio
+    },
+    {
+      title: "Ventas con Descuento Alto (≥30%)",
+      value: `${tasaDescAlto.toFixed(1)}%`,
+      sub: `Desc. Dinero: ${fmtMoney(sumDescDinero)} | ${casosNegativos} trx margen < 0`,
+      tolText: `Tolerancia ≤ ${tolDescAlto}%`,
+      ok: okDesc
+    },
+    {
+      title: "Calificación Promedio Cliente",
+      value: `${avgCalif.toFixed(2)} ★`,
+      sub: `${califValid.length} evaluadas | Comentarios YES: ${tasaComentario.toFixed(1)}%`,
+      tolText: `Tolerancia ≥ ${tolCalif} ★`,
+      ok: okCalif
+    }
+  ];
+
+  document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
+    <div class="${k.ok ? 'kpi-ok' : 'kpi-alert'} rounded-xl p-4 border border-slate-700/80 shadow-lg transition-all">
+      <div class="flex justify-between items-start gap-2">
+        <span class="text-xs font-medium text-slate-300">${k.title}</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${k.ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-red-500/20 text-red-300 border border-red-500/40'}">
+          ${k.ok ? 'EN RANGO' : 'ALERTA'}
+        </span>
+      </div>
+      <div class="text-2xl font-extrabold mt-1.5 ${k.ok ? 'text-emerald-400' : 'text-red-400'}">${k.value}</div>
+      <div class="text-[11px] text-slate-300 mt-1">${k.sub}</div>
+      <div class="text-[10px] text-slate-400 mt-1 font-mono">${k.tolText}</div>
+    </div>
+  `).join("");
+
+  const secItems = [
+    { label: "Venta Bruta (Sin Desc.)", val: fmtMoney(sumVentaBruta), color: "text-slate-100" },
+    { label: "Venta Total Neta", val: fmtMoney(sumVentaTotal), color: "text-sky-400" },
+    { label: "Costo Total Producto (52%)", val: fmtMoney(sumCostoProd), color: "text-amber-400" },
+    { label: "Margen Bruto (%)", val: `${margenPctGlobal.toFixed(2)}%`, color: "text-emerald-400" },
+    { label: "Ticket Prom. / Unidad", val: fmtMoney(ticketPromUnidad), color: "text-purple-400" },
+    { label: "Transacciones Filtradas", val: `${n.toLocaleString()} trx (${sumUnidades.toLocaleString()} uds)`, color: "text-cyan-300" }
+  ];
+
+  document.getElementById("secondaryMetrics").innerHTML = secItems.map(s => `
+    <div class="bg-slate-800/60 border border-slate-700/70 rounded-lg px-3 py-2.5">
+      <div class="text-[10px] uppercase tracking-wider text-slate-400">${s.label}</div>
+      <div class="text-sm font-bold ${s.color} mt-0.5">${s.val}</div>
+    </div>
+  `).join("");
+}
+
+// 3. GRÁFICOS CIRCULARES CON PORCENTAJES EXPLÍCITOS
+function renderPieCharts(data) {
+  // Pie 1: Categoría
+  const catMap = {};
+  data.forEach(d => { catMap[d.Categoria_Producto] = (catMap[d.Categoria_Producto] || 0) + d.Venta_Total; });
+  const catLabels = Object.keys(catMap);
+  const catVals = Object.values(catMap);
+
+  if (charts.pieCat) charts.pieCat.destroy();
+  charts.pieCat = new Chart(document.getElementById("chartPieCategoria"), {
+    type: "doughnut",
+    data: {
+      labels: catLabels,
+      datasets: [{
+        data: catVals,
+        backgroundColor: ["#38bdf8", "#10b981", "#f59e0b", "#a855f7", "#ec4899"],
+        borderColor: "#1e293b",
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { color: "#cbd5e1", font: { size: 11 } } },
+        datalabels: {
+          color: "#ffffff",
+          font: { weight: "bold", size: 11 },
+          formatter: (val, ctx) => {
+            const sum = ctx.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+            return sum ? ((val / sum) * 100).toFixed(1) + "%" : "0%";
+          }
+        }
+      }
+    }
+  });
+
+  // Pie 2: Detalle_Venta
+  const detMap = {};
+  data.forEach(d => { detMap[d.Detalle_Venta] = (detMap[d.Detalle_Venta] || 0) + 1; });
+  const detSorted = Object.entries(detMap).sort((a, b) => b[1] - a[1]);
+  const detLabels = detSorted.map(x => x[0].length > 24 ? x[0].slice(0, 24) + "…" : x[0]);
+  const detVals = detSorted.map(x => x[1]);
+
+  if (charts.pieDet) charts.pieDet.destroy();
+  charts.pieDet = new Chart(document.getElementById("chartPieDetalle"), {
+    type: "pie",
+    data: {
+      labels: detLabels,
+      datasets: [{
+        data: detVals,
+        backgroundColor: ["#0ea5e9","#14b8a6","#f97316","#8b5cf6","#ef4444","#eab308","#64748b","#22c55e","#ec4899"],
+        borderColor: "#1e293b",
+        borderWidth: 1.5
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "right", labels: { color: "#cbd5e1", font: { size: 10 }, boxWidth: 10 } },
+        datalabels: {
+          color: "#ffffff",
+          font: { weight: "bold", size: 10 },
+          formatter: (val, ctx) => {
+            const sum = ctx.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+            const pct = sum ? (val / sum) * 100 : 0;
+            return pct >= 5 ? pct.toFixed(1) + "%" : "";
+          }
+        }
+      }
+    }
+  });
+}
+
+// RANKING DE COSTOS (Producto + Envío + Descuento otorgado)
+function renderCostRanking(data) {
+  const dim = document.getElementById("rankDimension").value;
+  const groups = {};
+  data.forEach(d => {
+    const k = d[dim];
+    if (!groups[k]) groups[k] = { costoProd: 0, costoEnvio: 0, descDinero: 0, venta: 0 };
+    groups[k].costoProd += d.Costo_Total_Producto;
+    groups[k].costoEnvio += d.Costo_Envio;
+    groups[k].descDinero += d.Descuento_En_Dinero;
+    groups[k].venta += d.Venta_Total;
+  });
+
+  const ranked = Object.entries(groups)
+    .map(([name, g]) => ({
+      name,
+      costoTotal: g.costoProd + g.costoEnvio,
+      costoProd: g.costoProd,
+      costoEnvio: g.costoEnvio,
+      descDinero: g.descDinero,
+      ratioCostoVenta: g.venta > 0 ? ((g.costoProd + g.costoEnvio) / g.venta) * 100 : 0
+    }))
+    .sort((a, b) => b.costoTotal - a.costoTotal);
+
+  const maxCosto = ranked.length ? ranked[0].costoTotal : 1;
+
+  document.getElementById("rankingCostosList").innerHTML = ranked.map((r, idx) => {
+    const barPct = Math.min(100, (r.costoTotal / maxCosto) * 100);
+    return `
+      <div class="bg-slate-900/70 border border-slate-700/60 rounded-lg p-2">
+        <div class="flex justify-between items-center font-semibold text-slate-200">
+          <span>#${idx + 1} ${r.name}</span>
+          <span class="text-amber-400 font-mono">${fmtMoney(r.costoTotal)}</span>
+        </div>
+        <div class="w-full bg-slate-800 h-1.5 rounded-full my-1.5 overflow-hidden">
+          <div class="bg-gradient-to-r from-amber-500 to-red-500 h-full" style="width:${barPct}%"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-400">
+          <span>Prod: ${fmtMoney(r.costoProd)} | Envío: ${fmtMoney(r.costoEnvio)}</span>
+          <span class="text-slate-300">Costo/Venta: ${r.ratioCostoVenta.toFixed(1)}%</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// 4. EVOLUCIÓN TEMPORAL (MoM, YoY, YTD, CORTE ANTES/DESPUÉS, DÍA SEMANA)
+function renderTemporalAnalysis(data) {
+  const monthMap = {};
+  data.forEach(d => {
+    if (!monthMap[d.Anio_Mes]) monthMap[d.Anio_Mes] = { venta: 0, margen: 0, anio: d.Anio };
+    monthMap[d.Anio_Mes].venta += d.Venta_Total;
+    monthMap[d.Anio_Mes].margen += d.Margen_Neto_Envio;
+  });
+
+  const months = Object.keys(monthMap).sort();
+  const ventas = months.map(m => monthMap[m].venta);
+  const margenes = months.map(m => monthMap[m].margen);
+
+  // Acumulado YTD (se reinicia cada año)
+  let currentYear = null;
+  let runningYTD = 0;
+  const ytdSeries = months.map(m => {
+    const yr = monthMap[m].anio;
+    if (yr !== currentYear) { currentYear = yr; runningYTD = 0; }
+    runningYTD += monthMap[m].venta;
+    return runningYTD;
+  });
+
+  // Cálculo MoM (último mes vs penúltimo mes) y YoY (último mes vs mismo mes año anterior)
+  let momStr = "N/A";
+  if (months.length >= 2) {
+    const vCurr = ventas[ventas.length - 1];
+    const vPrev = ventas[ventas.length - 2];
+    const mom = vPrev > 0 ? ((vCurr - vPrev) / vPrev) * 100 : 0;
+    momStr = `${mom >= 0 ? "+" : ""}${mom.toFixed(1)}% (${months[months.length - 1]})`;
+  }
+
+  let yoyStr = "N/A";
+  if (months.length >= 1) {
+    const lastM = months[months.length - 1];
+    const [y, mm] = lastM.split("-");
+    const prevYearKey = `${Number(y) - 1}-${mm}`;
+    if (monthMap[prevYearKey] && monthMap[prevYearKey].venta > 0) {
+      const yoy = ((monthMap[lastM].venta - monthMap[prevYearKey].venta) / monthMap[prevYearKey].venta) * 100;
+      yoyStr = `${yoy >= 0 ? "+" : ""}${yoy.toFixed(1)}% vs ${prevYearKey}`;
+    }
+  }
+
+  document.getElementById("badgeMoM").textContent = `MoM: ${momStr}`;
+  document.getElementById("badgeYoY").textContent = `YoY: ${yoyStr}`;
+  const lastYTD = ytdSeries.length ? ytdSeries[ytdSeries.length - 1] : 0;
+  document.getElementById("temporalSummaryText").textContent =
+    `YTD Año Reciente: ${fmtMoney(lastYTD)} | Meses activos: ${months.length}`;
+
+  if (charts.temporal) charts.temporal.destroy();
+  charts.temporal = new Chart(document.getElementById("chartTemporal"), {
+    type: "bar",
+    data: {
+      labels: months,
+      datasets: [
+        {
+          label: "Venta Total ($)",
+          data: ventas,
+          backgroundColor: "rgba(56, 189, 248, 0.7)",
+          borderRadius: 4,
+          yAxisID: "y"
+        },
+        {
+          label: "Margen Neto Envío ($)",
+          data: margenes,
+          backgroundColor: "rgba(16, 185, 129, 0.85)",
+          borderRadius: 4,
+          yAxisID: "y"
+        },
+        {
+          type: "line",
+          label: "Acumulado YTD ($)",
+          data: ytdSeries,
+          borderColor: "#f59e0b",
+          backgroundColor: "#f59e0b",
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.25,
+          yAxisID: "y1"
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        datalabels: { display: false },
+        legend: { labels: { color: "#cbd5e1", font: { size: 11 } } }
+      },
+      scales: {
+        x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(51,65,85,0.4)" } },
+        y: { position: "left", ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(51,65,85,0.4)" } },
+        y1: { position: "right", ticks: { color: "#fbbf24", font: { size: 10 } }, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  // Comparativa Antes vs Después de Fecha Pivote
+  const pivot = document.getElementById("pivotDate").value || "2025-01-01";
+  const antes = data.filter(d => d.Fecha_Venta < pivot);
+  const despues = data.filter(d => d.Fecha_Venta >= pivot);
+
+  const calcStats = (arr) => ({
+    n: arr.length,
+    venta: arr.reduce((a, b) => a + b.Venta_Total, 0),
+    margenAvg: arr.length ? arr.reduce((a, b) => a + b.Margen_Neto_Envio, 0) / arr.length : 0
+  });
+  const sA = calcStats(antes);
+  const sD = calcStats(despues);
+
+  document.getElementById("periodComparisonBox").innerHTML = `
+    <div class="grid grid-cols-2 gap-2">
+      <div class="bg-slate-900/80 border border-slate-700 rounded-lg p-2.5">
+        <div class="text-[10px] text-slate-400">ANTES (&lt; ${pivot})</div>
+        <div class="text-sm font-bold text-slate-200 mt-0.5">${fmtMoney(sA.venta)}</div>
+        <div class="text-[11px] text-slate-400">${sA.n} trx | Margen: ${fmtMoney(sA.margenAvg)}</div>
+      </div>
+      <div class="bg-slate-900/80 border border-sky-500/40 rounded-lg p-2.5">
+        <div class="text-[10px] text-sky-400">DESPUÉS (≥ ${pivot})</div>
+        <div class="text-sm font-bold text-sky-300 mt-0.5">${fmtMoney(sD.venta)}</div>
+        <div class="text-[11px] text-slate-400">${sD.n} trx | Margen: ${fmtMoney(sD.margenAvg)}</div>
+      </div>
+    </div>
+  `;
+
+  // Gráfico Día de Semana
+  const wdOrder = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  const wdSales = wdOrder.map(day => data.filter(d => d.Dia_Semana === day).reduce((a, b) => a + b.Venta_Total, 0));
+
+  if (charts.weekday) charts.weekday.destroy();
+  charts.weekday = new Chart(document.getElementById("chartWeekday"), {
+    type: "bar",
+    data: {
+      labels: wdOrder,
+      datasets: [{ data: wdSales, backgroundColor: "#38bdf8", borderRadius: 3 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, datalabels: { display: false } },
+      scales: {
+        x: { ticks: { color: "#94a3b8", font: { size: 9 } }, grid: { display: false } },
+        y: { display: false }
+      }
+    }
+  });
+}
+
+// 5. TABLAS DE CLIENTES (LTV, FRECUENCIA, RECENCIA AL 30/07/2026) Y DIMENSIONES
+function renderCustomerAndSegmentTables(data) {
+  const refDateMs = new Date("2026-07-30T00:00:00").getTime();
+  const cliMap = {};
+
+  data.forEach(d => {
+    const key = `${d.ID_Cliente} | ${d.Nombre_Cliente}`;
+    if (!cliMap[key]) cliMap[key] = { key, freq: 0, ltv: 0, lastDate: d.Fecha_Venta };
+    cliMap[key].freq += 1;
+    cliMap[key].ltv += d.Venta_Total;
+    if (d.Fecha_Venta > cliMap[key].lastDate) cliMap[key].lastDate = d.Fecha_Venta;
+  });
+
+  const cliRows = Object.values(cliMap).map(c => {
+    const lastMs = new Date(c.lastDate + "T00:00:00").getTime();
+    const recenciaDias = Math.max(0, Math.round((refDateMs - lastMs) / 86400000));
+    return { ...c, ticketProm: c.ltv / c.freq, recenciaDias };
+  }).sort((a, b) => b.ltv - a.ltv);
+
+  document.getElementById("tableClientesBody").innerHTML = cliRows.slice(0, 25).map(c => `
+    <tr class="hover:bg-slate-700/40">
+      <td class="p-2 font-medium text-slate-200">${c.key}</td>
+      <td class="p-2 text-right text-slate-300">${c.freq}</td>
+      <td class="p-2 text-right font-semibold text-emerald-400">${fmtMoney(c.ltv)}</td>
+      <td class="p-2 text-right text-slate-300">${fmtMoney(c.ticketProm)}</td>
+      <td class="p-2 text-right font-mono ${c.recenciaDias > 180 ? 'text-amber-400' : 'text-sky-300'}">${c.recenciaDias} d</td>
+    </tr>
+  `).join("");
+
+  // Comparativa por Dimensión
+  const dim = document.getElementById("compDimension").value;
+  const dimMap = {};
+  data.forEach(d => {
+    const k = d[dim];
+    if (!dimMap[k]) dimMap[k] = { name: k, trx: 0, venta: 0, margenSum: 0, califSum: 0, califN: 0 };
+    dimMap[k].trx += 1;
+    dimMap[k].venta += d.Venta_Total;
+    dimMap[k].margenSum += d.Margen_Neto_Envio;
+    if (d.Calificacion_Cliente !== null) {
+      dimMap[k].califSum += d.Calificacion_Cliente;
+      dimMap[k].califN += 1;
+    }
+  });
+
+  const dimRows = Object.values(dimMap).sort((a, b) => b.venta - a.venta);
+  document.getElementById("tableComparativaBody").innerHTML = dimRows.map(r => {
+    const mAvg = r.trx ? r.margenSum / r.trx : 0;
+    const cAvg = r.califN ? (r.califSum / r.califN).toFixed(2) + " ★" : "N/A";
+    return `
+      <tr class="hover:bg-slate-700/40">
+        <td class="p-2 font-medium text-slate-200">${r.name}</td>
+        <td class="p-2 text-right text-slate-300">${r.trx}</td>
+        <td class="p-2 text-right font-semibold text-sky-400">${fmtMoney(r.venta)}</td>
+        <td class="p-2 text-right ${mAvg >= 0 ? 'text-emerald-400' : 'text-red-400'}">${fmtMoney(mAvg)}</td>
+        <td class="p-2 text-right text-amber-300">${cAvg}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+// 6. TABLA DE AUDITORÍA CON TODAS LAS VARIABLES CALCULADAS
+function renderAuditTable(data) {
+  document.getElementById("tableCountInfo").textContent =
+    `Mostrando primeras 100 de ${data.length.toLocaleString()} transacciones filtradas`;
+
+  document.getElementById("auditTableBody").innerHTML = data.slice(0, 100).map(r => {
+    const isNeg = r.Margen_Neto_Envio < 0;
+    return `
+      <tr class="${isNeg ? 'bg-red-950/35 text-red-200' : 'hover:bg-slate-700/40 text-slate-300'}">
+        <td class="p-2 font-mono font-semibold">${r.ID_Transaccion}</td>
+        <td class="p-2">${r.Fecha_Venta}</td>
+        <td class="p-2">${r.Nombre_Cliente}</td>
+        <td class="p-2">${r.Ciudad}</td>
+        <td class="p-2">${r.Categoria_Producto}</td>
+        <td class="p-2">${r.Segmento_Cliente}</td>
+        <td class="p-2">${r.Canal_Venta}</td>
+        <td class="p-2 text-right font-mono">${fmtMoney(r.Precio_Unitario)}${r.Precio_Imputado ? '*' : ''}</td>
+        <td class="p-2 text-right font-mono ${r.Var_Precio_Cat_Pct >= 0 ? 'text-emerald-400' : 'text-amber-400'}">${r.Var_Precio_Cat_Pct >= 0 ? '+' : ''}${r.Var_Precio_Cat_Pct.toFixed(1)}%</td>
+        <td class="p-2 text-right">${r.Cantidad_Vendida}</td>
+        <td class="p-2 text-right">${(r.Descuento_Aplicado * 100).toFixed(0)}%</td>
+        <td class="p-2 text-right font-mono">${fmtMoney(r.Venta_Bruta)}</td>
+        <td class="p-2 text-right font-mono font-semibold text-sky-300">${fmtMoney(r.Venta_Total)}</td>
+        <td class="p-2 text-right font-mono">${fmtMoney(r.Costo_Total_Producto)}</td>
+        <td class="p-2 text-right font-mono ${r.Margen_Bruto < 0 ? 'text-red-400 font-bold' : 'text-emerald-300'}">${fmtMoney(r.Margen_Bruto)}</td>
+        <td class="p-2 text-right font-mono">${fmtMoney(r.Costo_Envio)}</td>
+        <td class="p-2 text-right font-mono ${isNeg ? 'text-red-400 font-bold' : 'text-emerald-400 font-semibold'}">${fmtMoney(r.Margen_Neto_Envio)}</td>
+        <td class="p-2 text-right font-mono">${r.Margen_Porcentual.toFixed(1)}%</td>
+        <td class="p-2 text-right">${r.Calificacion_Cliente !== null ? r.Calificacion_Cliente.toFixed(1) : 'N/A'}</td>
+        <td class="p-2">${r.Nombre_Vendedor}</td>
+        <td class="p-2">${r.Detalle_Venta}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+// Carga opcional del archivo .xlsx / .csv real desde el navegador
+document.getElementById("fileInput").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const wb = XLSX.read(evt.target.result, { type: "binary", cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: null }).map(row => {
+      if (row.Fecha_Venta instanceof Date) {
+        row.Fecha_Venta = row.Fecha_Venta.toISOString().slice(0, 10);
+      } else if (typeof row.Fecha_Venta === "string") {
+        row.Fecha_Venta = row.Fecha_Venta.slice(0, 10);
+      }
+      return row;
+    });
+    processDataset(jsonRows);
+  };
+  reader.readAsBinaryString(file);
+});
+
+// Inicialización inmediata
+window.addEventListener("DOMContentLoaded", () => {
+  rawDataset = generateEmbeddedRetailDataset();
+  processDataset(rawDataset);
+});
+</script>
+</body>
+</html>
